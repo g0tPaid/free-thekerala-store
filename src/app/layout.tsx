@@ -49,6 +49,9 @@ export const metadata: Metadata = {
   description:
     'Jewellery, beauty, spices and home — curated Kerala essentials. കേരളത്തിന്റെ മനോഹാരിത നിങ്ങളുടെ വാതിൽക്കൽ.',
   metadataBase: metadataBaseUrl(),
+  verification: {
+    google: 'oTXWFVE98obLdpLSeNGJj05pYdkQPeWYpYLhIoWfBK8',
+  },
   openGraph: {
     title: 'The Kerala Store',
     description: 'Curated Kerala essentials — craft, spice, and everyday beauty.',
