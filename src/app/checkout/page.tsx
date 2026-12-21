@@ -114,6 +114,7 @@ export default function CheckoutPage() {
               </p>
               <a
                 href={upiPaymentUrl(placed.total, placed.orderNumber)}
+                style={{ color: "#ffffff", WebkitTextFillColor: "#ffffff" }}
                 className="block rounded-xl bg-[#2f5a48] px-4 py-3 text-center font-bold text-white"
               >
                 Open UPI payment app
