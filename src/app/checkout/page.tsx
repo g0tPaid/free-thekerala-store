@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { FormEvent, useEffect, useState } from 'react';
-import { isCashfreeAvailable, startCashfree } from '@/app/actions/cashfree';
+import { FormEvent, useState } from 'react';
+import { startCashfree } from '@/app/actions/cashfree';
 import { Header } from '@/components/store/header';
 import { placeOrder, type PaymentMethod, type PlaceOrderInput } from '@/app/actions/checkout';
 import { useWhatsappUrl } from '@/components/providers';
@@ -36,8 +36,6 @@ export default function CheckoutPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [cashfreeAvailable, setCashfreeAvailable] = useState(false);
-  useEffect(() => { isCashfreeAvailable().then(setCashfreeAvailable).catch(() => {}); }, []);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
   const [placed, setPlaced] = useState<{
     orderNumber: string;
@@ -274,8 +272,8 @@ export default function CheckoutPage() {
               <button
                 key={option.id}
                 type="button"
-                disabled={option.id === 'CASHFREE' && !cashfreeAvailable}
-                onClick={() => setPaymentMethod(option.id)}
+                aria-pressed={paymentMethod === option.id}
+                onClick={() => { setPaymentMethod(option.id); setError(''); }}
                 className={cn(
                   'rounded-2xl border px-4 py-3 text-left transition',
                   paymentMethod === option.id
@@ -324,11 +322,11 @@ export default function CheckoutPage() {
           </div>
         </div>
 
-        {error ? <p className="text-sm text-red-600">{error}</p> : null}
+        {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : null}
 
         <button
           type="submit"
-          disabled={!items.length || submitting || (paymentMethod === 'CASHFREE' && !cashfreeAvailable)}
+          disabled={!items.length || submitting}
           className="w-full rounded-2xl bg-[#4f8f6e] px-5 py-4 text-[11px] font-bold tracking-[0.22em] text-white disabled:bg-neutral-300"
         >
           {submitting
