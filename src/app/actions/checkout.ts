@@ -15,7 +15,7 @@ export type CheckoutItemInput = {
   imageUrl?: string | null;
 };
 
-export type PaymentMethod = 'UPI' | 'COD';
+export type PaymentMethod = 'CASHFREE' | 'COD';
 
 export type PlaceOrderInput = {
   email?: string;
@@ -52,7 +52,10 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     const email = input.email?.trim().toLowerCase() || null;
     const phone = input.phone.trim();
     const customerName = input.customerName.trim();
-    const paymentMethod = input.paymentMethod === 'COD' ? 'COD' : 'UPI';
+    if (input.paymentMethod !== 'COD' && input.paymentMethod !== 'CASHFREE') {
+      return { ok: false, error: 'Invalid payment method.' };
+    }
+    const paymentMethod = input.paymentMethod;
 
     if (!phone || !customerName || !input.line1.trim() || !input.city.trim() || !input.country.trim()) {
       return { ok: false, error: 'Please fill in all required fields.' };
@@ -84,12 +87,13 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       const paymentLine =
         paymentMethod === 'COD'
           ? 'Payment: Cash on Delivery (COD)'
-          : 'Payment: UPI — customer will pay via UPI';
+          : 'Payment: Cashfree UPI — awaiting payment';
 
       return tx.order.create({
         data: {
           number,
           status: 'PENDING',
+          paymentMethod,
           email,
           phone,
           customerName,
@@ -120,16 +124,6 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
         } as never,
       });
     });
-
-    // Persist payment method when the column exists (migration applied)
-    try {
-      await prisma.order.update({
-        where: { id: order.id },
-        data: { paymentMethod } as never,
-      });
-    } catch {
-      // column may not exist yet — already saved in notes
-    }
 
     return {
       ok: true,

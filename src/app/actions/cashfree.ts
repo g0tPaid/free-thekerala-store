@@ -39,9 +39,8 @@ export async function startCashfree(input: PlaceOrderInput) {
       return { ...item, name: product.name, price };
     });
     const total = Math.round(items.reduce((sum, item) => sum + item.price * item.quantity, 0) * 100) / 100;
-    const result = await placeOrder({ ...input, phone, items, paymentMethod: 'UPI', subtotal: total, shipping: 0, total });
+    const result = await placeOrder({ ...input, phone, items, paymentMethod: 'CASHFREE', subtotal: total, shipping: 0, total });
     if (!result.ok) return result;
-    await prisma.order.update({ where: { id: result.orderId }, data: { paymentMethod: 'CASHFREE' } });
     const sessionId = await createCashfreeSession({
       id: result.orderId, total, phone, customerName: input.customerName.trim(),
       email: input.email?.trim() || null,

@@ -38,6 +38,7 @@ export async function createCashfreeSession(order: {
         ...(order.email ? { customer_email: order.email } : {}),
       },
       order_meta: {
+        payment_methods: 'upi',
         return_url: origin + '/checkout/payment-status?order_id={order_id}',
         notify_url: origin + '/api/cashfree/webhook',
       },
