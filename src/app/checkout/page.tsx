@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
 import { isCashfreeAvailable, startCashfree } from '@/app/actions/cashfree';
 import { Header } from '@/components/store/header';
-import { placeOrder, type PaymentMethod } from '@/app/actions/checkout';
+import { placeOrder, type PaymentMethod, type PlaceOrderInput } from '@/app/actions/checkout';
 import { useWhatsappUrl } from '@/components/providers';
 import { BRAND } from '@/lib/brand';
 import { useCart } from '@/lib/store';
@@ -69,7 +69,7 @@ export default function CheckoutPage() {
 
     const form = new FormData(event.currentTarget);
     const orderTotal = total;
-    const orderInput = {
+    const orderInput: PlaceOrderInput = {
       email: String(form.get('email') || ''),
       phone: String(form.get('phone') || ''),
       customerName: String(form.get('customerName') || ''),
