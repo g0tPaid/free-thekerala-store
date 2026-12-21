@@ -2,6 +2,7 @@
 
 import { prisma } from '@/lib/prisma';
 import { cashfreeConfigured, createCashfreeSession } from '@/lib/cashfree';
+import { upiAvailable } from '@/lib/payment-settings';
 import { placeOrder, type PlaceOrderInput } from '@/app/actions/checkout';
 
 export async function isCashfreeAvailable() {
@@ -13,6 +14,8 @@ export async function startCashfree(input: PlaceOrderInput) {
   let stage = 'validation';
   let localOrderId: string | null = null;
   try {
+    if (!(await upiAvailable()))
+      return { ok: false as const, error: 'UPI payments are currently unavailable. Please choose COD.' };
     const phone = input.phone.replace(/[^0-9]/g, '').replace(/^91(?=\d{10}$)/, '');
     if (!/^\d{10}$/.test(phone)) return { ok: false as const, error: 'Enter a 10-digit Indian mobile number.' };
     if (!Array.isArray(input.items) || !input.items.length || input.items.length > 100)

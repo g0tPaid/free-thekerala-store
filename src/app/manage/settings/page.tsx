@@ -1,4 +1,5 @@
-import { updateSettings, updateWhatsappNumber } from "@/app/manage/actions/settings";
+import { updateSettings, updateWhatsappNumber, setUpiEnabled } from "@/app/manage/actions/settings";
+import { cashfreeConfigured } from "@/lib/cashfree";
 import { BRAND } from "@/lib/brand";
 import { BannerSlotField } from "@/components/admin/banner-slot-field";
 import { requireAdmin } from "@/lib/auth";
@@ -7,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 export const dynamic = "force-dynamic";
 
 type SettingsShape = {
+  upiEnabled?: boolean;
   siteName: string;
   logoUrl: string | null;
   faviconUrl: string | null;
@@ -60,6 +62,24 @@ export default async function AdminSettingsPage() {
         <p className="text-sm uppercase tracking-[0.25em] text-black/45">Store</p>
         <h1 className="mt-2 text-3xl font-semibold">Settings</h1>
       </div>
+
+      <section className="border border-black/10 bg-white p-5">
+        <h2 className="text-lg font-semibold">Payment settings</h2>
+        <p className="mt-1 text-sm text-black/55">
+          Control whether customers can select UPI through Cashfree at checkout. Cash on delivery remains available.
+        </p>
+        <form action={setUpiEnabled} className="mt-4 flex flex-wrap items-center gap-3">
+          <input type="hidden" name="enabled" value={settings.upiEnabled ? "0" : "1"} />
+          <button type="submit" role="switch" aria-checked={!!settings.upiEnabled}
+            aria-label="Enable UPI payments"
+            className={`relative h-7 w-12 rounded-full transition ${settings.upiEnabled ? "bg-green-600" : "bg-gray-400"}`}>
+            <span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition ${settings.upiEnabled ? "left-6" : "left-1"}`} />
+          </button>
+          <span className="text-sm font-medium">UPI payments {settings.upiEnabled ? "ON" : "OFF"}</span>
+        </form>
+        {!cashfreeConfigured() && <p className="mt-3 text-sm text-amber-700">Cashfree credentials or mode are not configured.</p>}
+        <p className="mt-3 text-xs text-black/55">Cashfree must also enable live transactions for your merchant account.</p>
+      </section>
 
       <section className="border border-[#25D366]/40 bg-white p-5">
         <h2 className="text-lg font-semibold">WhatsApp number</h2>

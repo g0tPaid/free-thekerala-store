@@ -2,6 +2,7 @@
 
 import { Prisma } from '@/generated/prisma';
 import { prisma } from '@/lib/prisma';
+import { upiAvailable } from '@/lib/payment-settings';
 
 export type CheckoutItemInput = {
   productId: string;
@@ -56,6 +57,8 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       return { ok: false, error: 'Invalid payment method.' };
     }
     const paymentMethod = input.paymentMethod;
+    if (paymentMethod === 'CASHFREE' && !(await upiAvailable()))
+      return { ok: false, error: 'UPI payments are currently unavailable. Please choose COD.' };
 
     if (!phone || !customerName || !input.line1.trim() || !input.city.trim() || !input.country.trim()) {
       return { ok: false, error: 'Please fill in all required fields.' };

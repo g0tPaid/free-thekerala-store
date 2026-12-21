@@ -126,3 +126,16 @@ export async function setBannersEnabled(formData: FormData) {
   revalidatePath("/manage/banners");
   revalidatePath("/manage/settings");
 }
+
+export async function setUpiEnabled(formData: FormData) {
+  await requireAdmin();
+  const enabled = formData.get("enabled") === "1";
+  await prisma.siteSettings.upsert({
+    where: { id: "default" },
+    update: { upiEnabled: enabled },
+    create: { id: "default", siteName: "The Kerala Store", currency: "INR", upiEnabled: enabled },
+  });
+  revalidatePath("/manage/settings");
+  revalidatePath("/checkout");
+  revalidatePath("/api/payment-options");
+}

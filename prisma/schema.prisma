@@ -332,6 +332,7 @@ model SiteSettings {
   banner2Link     String?
   banner3Link     String?
   bannersEnabled  Boolean @default(true)
+  upiEnabled       Boolean @default(false)
   updatedAt       DateTime @updatedAt
 
   @@map("site_settings")

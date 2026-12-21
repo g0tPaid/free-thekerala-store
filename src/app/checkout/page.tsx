@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { startCashfree } from '@/app/actions/cashfree';
 import { Header } from '@/components/store/header';
 import { placeOrder, type PaymentMethod, type PlaceOrderInput } from '@/app/actions/checkout';
@@ -37,6 +37,15 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
+  const [upiEnabled, setUpiEnabled] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/payment-options', { cache: 'no-store', signal: controller.signal })
+      .then(response => response.ok ? response.json() : { upi: false })
+      .then(options => setUpiEnabled(options.upi === true))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
   const [placed, setPlaced] = useState<{
     orderNumber: string;
     paymentMethod: PaymentMethod;
@@ -231,7 +240,7 @@ export default function CheckoutPage() {
             placeholder="Apartment, suite (optional)"
             className="w-full rounded-xl border border-hairline px-4 py-3 text-sm outline-none focus:border-[#4f8f6e]"
           />
-          <div className="grid grid-cols-2 gap-3">
+          <div className={cn("grid gap-3", upiEnabled && "grid-cols-2")}>
             <input
               required
               name="city"
@@ -268,7 +277,7 @@ export default function CheckoutPage() {
                 { id: 'COD' as const, title: 'COD', hint: 'Cash on delivery' },
                 { id: 'CASHFREE' as const, title: 'UPI', hint: 'Pay with Cashfree' },
               ] as const
-            ).map((option) => (
+            ).filter(option => option.id !== 'CASHFREE' || upiEnabled).map((option) => (
               <button
                 key={option.id}
                 type="button"
