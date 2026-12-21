@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
+import { isCashfreeAvailable, startCashfree } from '@/app/actions/cashfree';
 import { Header } from '@/components/store/header';
 import { placeOrder, type PaymentMethod } from '@/app/actions/checkout';
 import { useWhatsappUrl } from '@/components/providers';
@@ -22,6 +23,23 @@ function upiPaymentUrl(total: number, orderNumber: string) {
     .join('&');
 }
 
+type CashfreeClient = { checkout: (options: { paymentSessionId: string; redirectTarget: string }) => Promise<unknown> };
+type CashfreeWindow = Window & { Cashfree?: (options: { mode: string }) => CashfreeClient };
+async function openCashfree(sessionId: string, mode: string) {
+  const win = window as CashfreeWindow;
+  if (!win.Cashfree) {
+    await new Promise<void>((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error('Payment SDK unavailable.'));
+      document.head.appendChild(script);
+    });
+  }
+  if (!win.Cashfree) throw new Error('Payment SDK unavailable.');
+  await win.Cashfree({ mode }).checkout({ paymentSessionId: sessionId, redirectTarget: '_self' });
+}
+
 export default function CheckoutPage() {
   const waUrl = useWhatsappUrl();
   const items = useCart((state) => state.items);
@@ -33,7 +51,9 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [copyStatus, setCopyStatus] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
+  const [cashfreeAvailable, setCashfreeAvailable] = useState(false);
+  useEffect(() => { isCashfreeAvailable().then(setCashfreeAvailable).catch(() => {}); }, []);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | 'CASHFREE'>('COD');
   const [placed, setPlaced] = useState<{
     orderNumber: string;
     paymentMethod: PaymentMethod;
@@ -49,7 +69,7 @@ export default function CheckoutPage() {
 
     const form = new FormData(event.currentTarget);
     const orderTotal = total;
-    const result = await placeOrder({
+    const orderInput = {
       email: String(form.get('email') || ''),
       phone: String(form.get('phone') || ''),
       customerName: String(form.get('customerName') || ''),
@@ -59,7 +79,7 @@ export default function CheckoutPage() {
       postalCode: String(form.get('postalCode') || ''),
       country: String(form.get('country') || 'India'),
       notes: String(form.get('notes') || ''),
-      paymentMethod,
+      paymentMethod: paymentMethod === 'CASHFREE' ? 'UPI' as const : paymentMethod,
       items: items.map((item) => ({
         productId: item.productId,
         name: item.name,
@@ -74,8 +94,20 @@ export default function CheckoutPage() {
       subtotal,
       shipping,
       total: orderTotal,
-    });
-
+    };
+    if (paymentMethod === 'CASHFREE') {
+      try {
+        const session = await startCashfree(orderInput);
+        if (!session.ok) { setError(session.error); return; }
+        await openCashfree(session.sessionId, session.mode);
+      } catch {
+        setError('Unable to open Cashfree. Please try again or choose COD.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+    const result = await placeOrder(orderInput);
     setSubmitting(false);
 
     if (!result.ok) {
@@ -298,7 +330,9 @@ export default function CheckoutPage() {
             {(
               [
                 { id: 'COD' as const, title: 'COD', hint: 'Cash on delivery' },
-                { id: 'UPI' as const, title: 'UPI', hint: 'Pay online now' },
+                cashfreeAvailable
+                  ? { id: 'CASHFREE' as const, title: 'Pay online', hint: 'Cashfree checkout' }
+                  : { id: 'UPI' as const, title: 'UPI', hint: 'Pay online now' },
               ] as const
             ).map((option) => (
               <button
@@ -332,7 +366,9 @@ export default function CheckoutPage() {
               </button>
             ))}
           </div>
-          {paymentMethod === 'UPI' ? (
+          {paymentMethod === 'CASHFREE' ? (
+            <p className="rounded-xl bg-[#eef6f1] px-3 py-2 text-xs leading-5 text-[#2f5a48]">Continue to Cashfree to pay securely.</p>
+          ) : paymentMethod === 'UPI' ? (
             <p className="rounded-xl bg-[#eef6f1] px-3 py-2 text-xs leading-5 text-[#2f5a48]">
               After placing, you&apos;ll get our UPI ID to pay{' '}
               <span className="font-bold">{formatPrice(total)}</span>.
@@ -367,7 +403,7 @@ export default function CheckoutPage() {
             ? 'PLACING ORDER…'
             : paymentMethod === 'COD'
               ? 'PLACE COD ORDER'
-              : 'PLACE ORDER · PAY UPI'}
+              : paymentMethod === 'CASHFREE' ? 'CONTINUE TO CASHFREE' : 'PLACE ORDER · PAY UPI'}
         </button>
       </form>
     </main>
