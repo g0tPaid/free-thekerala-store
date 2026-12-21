@@ -6,22 +6,8 @@ import { isCashfreeAvailable, startCashfree } from '@/app/actions/cashfree';
 import { Header } from '@/components/store/header';
 import { placeOrder, type PaymentMethod, type PlaceOrderInput } from '@/app/actions/checkout';
 import { useWhatsappUrl } from '@/components/providers';
-import { BRAND } from '@/lib/brand';
 import { useCart } from '@/lib/store';
 import { cn, formatPrice } from '@/lib/utils';
-
-function upiPaymentUrl(total: number, orderNumber: string) {
-  const params = {
-    pa: BRAND.upiId,
-    pn: BRAND.upiName,
-    am: total.toFixed(2),
-    cu: 'INR',
-    tn: `Order ${orderNumber}`,
-  };
-  return 'upi://pay?' + Object.entries(params)
-    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
-    .join('&');
-}
 
 type CashfreeClient = { checkout: (options: { paymentSessionId: string; redirectTarget: string }) => Promise<unknown> };
 type CashfreeWindow = Window & { Cashfree?: (options: { mode: string }) => CashfreeClient };
@@ -50,10 +36,9 @@ export default function CheckoutPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [copyStatus, setCopyStatus] = useState('');
   const [cashfreeAvailable, setCashfreeAvailable] = useState(false);
   useEffect(() => { isCashfreeAvailable().then(setCashfreeAvailable).catch(() => {}); }, []);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | 'CASHFREE'>('COD');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
   const [placed, setPlaced] = useState<{
     orderNumber: string;
     paymentMethod: PaymentMethod;
@@ -79,7 +64,7 @@ export default function CheckoutPage() {
       postalCode: String(form.get('postalCode') || ''),
       country: String(form.get('country') || 'India'),
       notes: String(form.get('notes') || ''),
-      paymentMethod: paymentMethod === 'CASHFREE' ? 'UPI' as const : paymentMethod,
+      paymentMethod,
       items: items.map((item) => ({
         productId: item.productId,
         name: item.name,
@@ -124,7 +109,6 @@ export default function CheckoutPage() {
   }
 
   if (placed) {
-    const isUpi = placed.paymentMethod === 'UPI';
     return (
       <main className="min-h-screen bg-white">
         <Header />
@@ -138,49 +122,6 @@ export default function CheckoutPage() {
             </span>
           </p>
 
-          {isUpi ? (
-            <div className="mx-auto mt-6 max-w-[320px] space-y-3 rounded-2xl border border-[#4f8f6e]/25 bg-[#eef6f1] px-5 py-4 text-left text-sm leading-6 text-[#2f5a48]">
-              <p className="text-[11px] font-bold tracking-[0.18em]">PAY WITH UPI</p>
-              <p>
-                Amount: <span className="font-bold">{formatPrice(placed.total)}</span>
-              </p>
-              <a
-                href={upiPaymentUrl(placed.total, placed.orderNumber)}
-                style={{ color: "#ffffff", WebkitTextFillColor: "#ffffff" }}
-                className="block rounded-xl bg-[#2f5a48] px-4 py-3 text-center font-bold text-white"
-              >
-                Open UPI payment app
-              </a>
-              <label className="block">
-                UPI ID
-                <input
-                  readOnly
-                  value={BRAND.upiId}
-                  onFocus={(event) => event.currentTarget.select()}
-                  className="mt-1 w-full rounded-lg border border-[#4f8f6e]/30 bg-white px-3 py-2 font-bold text-[#2f5a48]"
-                />
-              </label>
-              <button
-                type="button"
-                className="rounded-lg border border-[#4f8f6e]/40 px-3 py-2 font-semibold"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(BRAND.upiId);
-                    setCopyStatus('UPI ID copied.');
-                  } catch {
-                    setCopyStatus('Select and copy the UPI ID above.');
-                  }
-                }}
-              >
-                Copy UPI ID
-              </button>
-              {copyStatus && <p role="status" className="text-xs">{copyStatus}</p>}
-              <p className="text-xs text-muted">
-                If the app does not open, copy the UPI ID and pay in your UPI app. Verify the recipient before paying. Then WhatsApp us your payment screenshot with order number{' '}
-                {placed.orderNumber}.
-              </p>
-            </div>
-          ) : (
             <div className="mx-auto mt-6 max-w-[320px] space-y-3 rounded-2xl border border-[#4f8f6e]/25 bg-[#eef6f1] px-5 py-4 text-left text-sm leading-6 text-[#2f5a48]">
               <p className="text-[11px] font-bold tracking-[0.18em]">CASH ON DELIVERY</p>
               <p>
@@ -191,13 +132,10 @@ export default function CheckoutPage() {
                 Keep your phone on — we may call or WhatsApp for confirmation / QC.
               </p>
             </div>
-          )}
 
           <a
             href={waUrl(
-              isUpi
-                ? `Hi, I placed order ${placed.orderNumber}. Paying via UPI (${formatPrice(placed.total)}). Sending screenshot.`
-                : `Hi, I placed order ${placed.orderNumber} with Cash on Delivery.`,
+              `Hi, I placed order ${placed.orderNumber} with Cash on Delivery.`,
             )}
             target="_blank"
             rel="noopener noreferrer"
@@ -330,14 +268,13 @@ export default function CheckoutPage() {
             {(
               [
                 { id: 'COD' as const, title: 'COD', hint: 'Cash on delivery' },
-                cashfreeAvailable
-                  ? { id: 'CASHFREE' as const, title: 'Pay online', hint: 'Cashfree checkout' }
-                  : { id: 'UPI' as const, title: 'UPI', hint: 'Pay online now' },
+                { id: 'CASHFREE' as const, title: 'UPI', hint: 'Pay with Cashfree' },
               ] as const
             ).map((option) => (
               <button
                 key={option.id}
                 type="button"
+                disabled={option.id === 'CASHFREE' && !cashfreeAvailable}
                 onClick={() => setPaymentMethod(option.id)}
                 className={cn(
                   'rounded-2xl border px-4 py-3 text-left transition',
@@ -367,12 +304,7 @@ export default function CheckoutPage() {
             ))}
           </div>
           {paymentMethod === 'CASHFREE' ? (
-            <p className="rounded-xl bg-[#eef6f1] px-3 py-2 text-xs leading-5 text-[#2f5a48]">Continue to Cashfree to pay securely.</p>
-          ) : paymentMethod === 'UPI' ? (
-            <p className="rounded-xl bg-[#eef6f1] px-3 py-2 text-xs leading-5 text-[#2f5a48]">
-              After placing, you&apos;ll get our UPI ID to pay{' '}
-              <span className="font-bold">{formatPrice(total)}</span>.
-            </p>
+            <p className="rounded-xl bg-[#eef6f1] px-3 py-2 text-xs leading-5 text-[#2f5a48]">Continue to Cashfree to pay securely with UPI.</p>
           ) : (
             <p className="rounded-xl bg-[#eef6f1] px-3 py-2 text-xs leading-5 text-[#2f5a48]">
               Pay cash when the parcel arrives. Total{' '}
@@ -396,14 +328,14 @@ export default function CheckoutPage() {
 
         <button
           type="submit"
-          disabled={!items.length || submitting}
+          disabled={!items.length || submitting || (paymentMethod === 'CASHFREE' && !cashfreeAvailable)}
           className="w-full rounded-2xl bg-[#4f8f6e] px-5 py-4 text-[11px] font-bold tracking-[0.22em] text-white disabled:bg-neutral-300"
         >
           {submitting
             ? 'PLACING ORDER…'
             : paymentMethod === 'COD'
               ? 'PLACE COD ORDER'
-              : paymentMethod === 'CASHFREE' ? 'CONTINUE TO CASHFREE' : 'PLACE ORDER · PAY UPI'}
+              : 'CONTINUE TO CASHFREE'}
         </button>
       </form>
     </main>
