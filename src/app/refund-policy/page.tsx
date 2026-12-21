@@ -18,7 +18,7 @@ export default function RefundPolicyPage() {
       <p>Approved refunds will be processed to the original payment method where possible. Bank and payment-provider processing times may vary. Contact us if you need an update.</p>
     </section>
     <section><h2 className="font-bold">Return address</h2>
-      <address className="not-italic">Kenz, Arabic College Road,<br />Mongam P.O., Malappuram,<br />Kerala, India</address>
+      <address className="not-italic">Kenz, Arabic College Road,<br />Mongam P.O., Malappuram,<br />Kerala 673642, India</address>
       <p>Contact us for return instructions before posting a parcel.</p>
     </section>
     <Link style={{color:'#2f5a48'}} className="underline" href="/contact">Contact Us</Link>
