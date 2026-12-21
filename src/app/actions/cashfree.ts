@@ -10,11 +10,13 @@ export async function isCashfreeAvailable() {
 
 export async function startCashfree(input: PlaceOrderInput) {
   if (!cashfreeConfigured()) return { ok: false as const, error: 'Online payment is unavailable.' };
+  let stage = 'validation';
   try {
     const phone = input.phone.replace(/[^0-9]/g, '').replace(/^91(?=\d{10}$)/, '');
     if (!/^\d{10}$/.test(phone)) return { ok: false as const, error: 'Enter a 10-digit Indian mobile number.' };
     if (!Array.isArray(input.items) || !input.items.length || input.items.length > 100)
       return { ok: false as const, error: 'Invalid cart.' };
+    stage = 'catalogue';
     const products = await prisma.product.findMany({
       where: { id: { in: input.items.map(i => i.productId) }, status: 'ACTIVE' },
     });
@@ -39,15 +41,24 @@ export async function startCashfree(input: PlaceOrderInput) {
       return { ...item, name: product.name, price };
     });
     const total = Math.round(items.reduce((sum, item) => sum + item.price * item.quantity, 0) * 100) / 100;
+    stage = 'local_order';
     const result = await placeOrder({ ...input, phone, items, paymentMethod: 'CASHFREE', subtotal: total, shipping: 0, total });
     if (!result.ok) return result;
+    stage = 'cashfree_session';
     const sessionId = await createCashfreeSession({
       id: result.orderId, total, phone, customerName: input.customerName.trim(),
       email: input.email?.trim() || null,
     });
     return { ok: true as const, sessionId, total, orderNumber: result.orderNumber,
       mode: process.env.CASHFREE_MODE as 'sandbox' | 'production' };
-  } catch {
-    return { ok: false as const, error: 'Could not start payment. Check your cart and try again, or choose COD.' };
+  } catch (error) {
+    const match = error instanceof Error ? /^Cashfree request failed \((\d{3})\)\.$/.exec(error.message) : null;
+    const status = match ? Number(match[1]) : null;
+    console.error('Cashfree checkout failed', { stage, gatewayStatus: status });
+    if (stage === 'cashfree_session' && (status === 401 || status === 403))
+      return { ok: false as const, error: 'Cashfree could not authorize this payment. Please choose COD or contact support.' };
+    if (stage === 'cashfree_session' && status === 400)
+      return { ok: false as const, error: 'Cashfree could not accept the payment details. Please check your details or choose COD.' };
+    return { ok: false as const, error: 'Could not start payment. Please try again or choose COD.' };
   }
 }
