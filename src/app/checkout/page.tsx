@@ -9,6 +9,19 @@ import { BRAND } from '@/lib/brand';
 import { useCart } from '@/lib/store';
 import { cn, formatPrice } from '@/lib/utils';
 
+function upiPaymentUrl(total: number, orderNumber: string) {
+  const params = {
+    pa: BRAND.upiId,
+    pn: BRAND.upiName,
+    am: total.toFixed(2),
+    cu: 'INR',
+    tn: `Order ${orderNumber}`,
+  };
+  return 'upi://pay?' + Object.entries(params)
+    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+    .join('&');
+}
+
 export default function CheckoutPage() {
   const waUrl = useWhatsappUrl();
   const items = useCart((state) => state.items);
@@ -19,6 +32,7 @@ export default function CheckoutPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [copyStatus, setCopyStatus] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
   const [placed, setPlaced] = useState<{
     orderNumber: string;
@@ -98,11 +112,38 @@ export default function CheckoutPage() {
               <p>
                 Amount: <span className="font-bold">{formatPrice(placed.total)}</span>
               </p>
-              <p>
-                UPI ID: <span className="font-bold break-all">{BRAND.upiId}</span>
-              </p>
+              <a
+                href={upiPaymentUrl(placed.total, placed.orderNumber)}
+                className="block rounded-xl bg-[#2f5a48] px-4 py-3 text-center font-bold text-white"
+              >
+                Open UPI payment app
+              </a>
+              <label className="block">
+                UPI ID
+                <input
+                  readOnly
+                  value={BRAND.upiId}
+                  onFocus={(event) => event.currentTarget.select()}
+                  className="mt-1 w-full rounded-lg border border-[#4f8f6e]/30 bg-white px-3 py-2 font-bold text-[#2f5a48]"
+                />
+              </label>
+              <button
+                type="button"
+                className="rounded-lg border border-[#4f8f6e]/40 px-3 py-2 font-semibold"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(BRAND.upiId);
+                    setCopyStatus('UPI ID copied.');
+                  } catch {
+                    setCopyStatus('Select and copy the UPI ID above.');
+                  }
+                }}
+              >
+                Copy UPI ID
+              </button>
+              {copyStatus && <p role="status" className="text-xs">{copyStatus}</p>}
               <p className="text-xs text-muted">
-                Pay to {BRAND.upiName}, then WhatsApp us your payment screenshot with order number{' '}
+                If the app does not open, copy the UPI ID and pay in your UPI app. Verify the recipient before paying. Then WhatsApp us your payment screenshot with order number{' '}
                 {placed.orderNumber}.
               </p>
             </div>
