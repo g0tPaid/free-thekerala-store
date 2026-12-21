@@ -19,7 +19,12 @@ async function cashfreeRequest(path: string, options: RequestInit = {}) {
       ...options.headers,
     },
   });
-  if (!response.ok) throw new Error('Cashfree request failed (' + response.status + ').');
+  if (!response.ok) {
+    const body = await response.json().catch(() => null) as { message?: unknown } | null;
+    if (typeof body?.message === 'string' && /transactions are not enabled/i.test(body.message))
+      throw new Error('Cashfree transactions not enabled.');
+    throw new Error('Cashfree request failed (' + response.status + ').');
+  }
   return response.json();
 }
 
