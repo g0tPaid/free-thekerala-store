@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
+import { trackMetaEvent } from '@/lib/meta-pixel';
 import { useSearchUi } from '@/lib/search-ui';
 import type { StoreProduct } from '@/lib/products';
 import { ProductPrice } from '@/components/store/product-price';
@@ -19,6 +20,18 @@ export function SearchOverlay({ products }: SearchOverlayProps) {
   useEffect(() => {
     if (!isOpen) setQuery('');
   }, [isOpen]);
+
+  // Meta Search, debounced so typing does not fire an event per keystroke.
+  const lastSearch = useRef('');
+  useEffect(() => {
+    const term = query.trim();
+    if (!isOpen || term.length < 2 || term === lastSearch.current) return;
+    const timer = setTimeout(() => {
+      lastSearch.current = term;
+      trackMetaEvent('Search', { search_string: term });
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [isOpen, query]);
 
   const results = useMemo(() => {
     const normalized = query.trim().toLowerCase();

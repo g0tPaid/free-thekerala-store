@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { trackMetaEvent } from '@/lib/meta-pixel';
 
 export type CartItem = {
   productId: string;
@@ -59,6 +60,16 @@ export const useCart = create<CartState>()(
       toggle: () => set({ isOpen: !get().isOpen }),
       addItem: (item) => {
         const qty = item.quantity ?? 1;
+        // Meta AddToCart. content_ids use the slug (catalogue item ID).
+        trackMetaEvent('AddToCart', {
+          content_ids: [item.slug],
+          contents: [{ id: item.slug, quantity: qty, item_price: item.price }],
+          content_type: 'product',
+          content_name: item.name,
+          value: item.price * qty,
+          currency: 'INR',
+          num_items: qty,
+        });
         set((state) => {
           const existing = state.items.find((i) =>
             sameLine(i, item.productId, item.size, item.quality, item.color),

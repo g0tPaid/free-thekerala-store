@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Header } from '@/components/store/header';
 import { BrandWatermark } from '@/components/store/brand-watermark';
 import { ProductCard } from '@/components/store/product-card';
 import { ProductPrice } from '@/components/store/product-price';
 import { useWhatsappUrl } from '@/components/providers';
 import { BRAND } from '@/lib/brand';
+import { trackMetaEvent } from '@/lib/meta-pixel';
 import { categoryLabel, type StoreProduct } from '@/lib/products';
 import { useCart } from '@/lib/store';
 import { cn, formatPrice } from '@/lib/utils';
@@ -34,6 +35,23 @@ export function ProductDetails({ product, related }: ProductDetailsProps) {
   const unitPrice = product.salePrice ?? product.price;
   const requiresSize = product.sizes.length > 0;
   const requiresColor = product.colors.length > 0;
+
+  // Meta ViewContent, once per product. content_ids use the slug because
+  // that is the catalogue item ID in Commerce Manager.
+  const viewedSlug = useRef<string | null>(null);
+  useEffect(() => {
+    if (viewedSlug.current === product.slug) return;
+    viewedSlug.current = product.slug;
+    trackMetaEvent('ViewContent', {
+      content_ids: [product.slug],
+      contents: [{ id: product.slug, quantity: 1, item_price: unitPrice }],
+      content_type: 'product',
+      content_name: product.name,
+      content_category: product.category,
+      value: unitPrice,
+      currency: 'INR',
+    });
+  }, [product.slug, product.name, product.category, unitPrice]);
 
   useEffect(() => {
     if (lightboxIndex === null) return;

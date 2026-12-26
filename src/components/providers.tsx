@@ -5,6 +5,7 @@ import { createContext, Suspense, useContext } from 'react';
 import { SessionProvider } from 'next-auth/react';
 import { usePathname } from 'next/navigation';
 import { CartDrawer } from '@/components/store/cart-drawer';
+import { MetaPixelRouteTracker } from '@/components/store/meta-pixel';
 import { PageViewTracker } from '@/components/store/page-view-tracker';
 import { SiteShell } from '@/components/store/site-shell';
 import { WhatsAppOrderButton } from '@/components/store/whatsapp-order-button';
@@ -41,6 +42,7 @@ export function Providers({ children, whatsappNumber }: ProvidersProps) {
       <SiteShell>
         <Suspense fallback={null}>
           <PageViewTracker />
+          <MetaPixelRouteTracker />
         </Suspense>
         {children}
         <CartDrawer />

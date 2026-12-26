@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { startCashfree } from '@/app/actions/cashfree';
 import { Header } from '@/components/store/header';
 import { placeOrder, type PaymentMethod, type PlaceOrderInput } from '@/app/actions/checkout';
 import { useWhatsappUrl } from '@/components/providers';
+import { trackMetaEvent } from '@/lib/meta-pixel';
 import { useCart } from '@/lib/store';
 import { cn, formatPrice } from '@/lib/utils';
 
@@ -51,6 +52,26 @@ export default function CheckoutPage() {
     paymentMethod: PaymentMethod;
     total: number;
   } | null>(null);
+
+  // Meta InitiateCheckout, once per checkout visit with items in the cart.
+  // content_ids use slugs (catalogue item IDs).
+  const checkoutTracked = useRef(false);
+  useEffect(() => {
+    if (checkoutTracked.current || !items.length) return;
+    checkoutTracked.current = true;
+    trackMetaEvent('InitiateCheckout', {
+      content_ids: items.map((item) => item.slug),
+      contents: items.map((item) => ({
+        id: item.slug,
+        quantity: item.quantity,
+        item_price: item.price,
+      })),
+      content_type: 'product',
+      value: total,
+      currency: 'INR',
+      num_items: items.reduce((sum, item) => sum + item.quantity, 0),
+    });
+  }, [items, total]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -99,6 +120,7 @@ export default function CheckoutPage() {
       }
       return;
     }
+    const purchasedItems = items;
     const result = await placeOrder(orderInput);
     setSubmitting(false);
 
@@ -107,6 +129,23 @@ export default function CheckoutPage() {
       return;
     }
 
+    // Meta Purchase: real confirmed COD order with its real total.
+    trackMetaEvent(
+      'Purchase',
+      {
+        content_ids: purchasedItems.map((item) => item.slug),
+        contents: purchasedItems.map((item) => ({
+          id: item.slug,
+          quantity: item.quantity,
+          item_price: item.price,
+        })),
+        content_type: 'product',
+        value: orderTotal,
+        currency: 'INR',
+        num_items: purchasedItems.reduce((sum, item) => sum + item.quantity, 0),
+      },
+      { eventID: result.orderNumber },
+    );
     clear();
     setPlaced({
       orderNumber: result.orderNumber,
