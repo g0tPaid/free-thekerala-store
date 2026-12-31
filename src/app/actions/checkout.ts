@@ -3,6 +3,10 @@
 import { Prisma } from '@/generated/prisma';
 import { prisma } from '@/lib/prisma';
 import { upiAvailable } from '@/lib/payment-settings';
+import { after } from 'next/server';
+import { invoicePath } from '@/lib/invoice-access';
+import { deliverOrderInvoice } from '@/lib/order-invoice';
+import { getQualityOption, parseQualityPrices, priceForQuality, QUALITY_OPTIONS } from '@/lib/products';
 
 export type CheckoutItemInput = {
   productId: string;
@@ -20,6 +24,7 @@ export type PaymentMethod = 'CASHFREE' | 'COD';
 
 export type PlaceOrderInput = {
   email?: string;
+  invoiceWhatsappOptIn?: boolean;
   phone: string;
   customerName: string;
   line1: string;
@@ -36,7 +41,7 @@ export type PlaceOrderInput = {
 };
 
 export type PlaceOrderResult =
-  | { ok: true; orderNumber: string; orderId: string; paymentMethod: PaymentMethod }
+  | { ok: true; orderNumber: string; orderId: string; paymentMethod: PaymentMethod; total: number; invoiceUrl?: string }
   | { ok: false; error: string };
 
 async function nextOrderNumber(tx: Prisma.TransactionClient) {
@@ -64,7 +69,26 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       return { ok: false, error: 'Please fill in all required fields.' };
     }
 
-    const qualityNotes = input.items
+    // Persist catalogue-verified values, never trust client-provided invoice amounts.
+    if (input.items.length > 100) return { ok: false, error: 'Invalid cart.' };
+    const products = await prisma.product.findMany({ where: { id: { in: input.items.map(i => i.productId) }, status: 'ACTIVE' } });
+    const quantities = new Map<string, number>();
+    const verified = input.items.map(item => {
+      const product = products.find(p => p.id === item.productId);
+      if (!product || !Number.isSafeInteger(item.quantity) || item.quantity < 1) throw new Error('Invalid item');
+      const quantity = (quantities.get(product.id) || 0) + item.quantity;
+      quantities.set(product.id, quantity);
+      if (quantity > product.stock) throw new Error('Insufficient stock');
+      const key = (item.quality || 'NORMAL').toUpperCase().replace(/[ -]/g, '_');
+      if (!QUALITY_OPTIONS.some(option => option.id === key)) throw new Error('Invalid quality');
+      const prices = parseQualityPrices(product.qualityPrices);
+      const price = paymentMethod === 'CASHFREE' && !item.quality ? product.salePrice ?? product.price : priceForQuality(product.salePrice ?? product.price, key, prices);
+      if (!Number.isFinite(price) || price <= 0) throw new Error('Invalid price');
+      return { ...item, name: product.name, qualityLabel: getQualityOption(key).label, price };
+    });
+    const total = Math.round(verified.reduce((sum, item) => sum + item.price * item.quantity, 0) * 100) / 100;
+    if (Math.round(input.total * 100) !== Math.round(total * 100)) return { ok: false, error: 'Cart prices have changed. Please review your cart and try again.' };
+    const qualityNotes = verified
       .map((item) => {
         const bits = [item.name, item.size, item.qualityLabel || item.quality].filter(Boolean);
         return `${bits.join(' / ')} × ${item.quantity}`;
@@ -97,6 +121,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
           number,
           status: 'PENDING',
           paymentMethod,
+          invoiceWhatsappOptIn: input.invoiceWhatsappOptIn === true,
           email,
           phone,
           customerName,
@@ -108,14 +133,14 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
           ]
             .filter(Boolean)
             .join('\n'),
-          subtotal: input.subtotal,
-          shipping: input.shipping,
-          total: input.total,
+          subtotal: total,
+          shipping: 0,
+          total,
           currency: 'INR',
           shippingAddressId: address.id,
           items: {
-            create: input.items.map((item) => ({
-              productId: null,
+            create: verified.map((item) => ({
+              productId: item.productId,
               name: item.qualityLabel ? `${item.name} · ${item.qualityLabel}` : item.name,
               size: item.size || null,
               color: item.color || null,
@@ -128,11 +153,14 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       });
     });
 
+    if (paymentMethod === 'COD') after(() => deliverOrderInvoice(order.id));
     return {
       ok: true,
       orderNumber: order.number,
       orderId: order.id,
       paymentMethod,
+      total: order.total,
+      ...(paymentMethod === 'COD' && process.env.NEXTAUTH_SECRET ? { invoiceUrl: invoicePath(order.id) } : {}),
     };
   } catch (error) {
     console.error('placeOrder failed', error);

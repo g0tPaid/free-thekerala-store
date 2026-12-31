@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { updateOrderStatus } from "@/app/manage/actions/orders";
+import { updateOrderStatus, sendInvoice } from "@/app/manage/actions/orders";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { eligibleInvoice } from "@/lib/invoice-access";
 
 export const dynamic = "force-dynamic";
 
@@ -67,6 +68,11 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
         </div>
       </div>
 
+      {eligibleInvoice(order) && <section className="flex flex-wrap items-center gap-3 border border-black/10 bg-white p-5">
+        <a href={'/api/invoices/' + encodeURIComponent(order.id)} download className="rounded bg-[#275744] px-4 py-2 text-sm font-medium text-white">Download PDF invoice</a>
+        {!order.invoiceSentAt && !order.invoiceDeliveryStartedAt && <form action={sendInvoice.bind(null, order.id)}><button className="rounded border px-4 py-2 text-sm" type="submit">Send invoice</button></form>}
+        <span className="text-sm text-black/60">{order.invoiceSentAt ? 'Accepted by ' + order.invoiceDeliveryChannel + ' provider' : order.invoiceDeliveryError || (order.invoiceDeliveryStartedAt ? 'Delivery pending verification' : 'Not sent')}</span>
+      </section>}
       <section className="grid gap-4 md:grid-cols-3">
         <div className="border border-black/10 bg-white p-5">
           <p className="text-sm text-black/50">Customer</p>

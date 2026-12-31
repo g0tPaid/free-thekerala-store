@@ -51,6 +51,7 @@ export default function CheckoutPage() {
     orderNumber: string;
     paymentMethod: PaymentMethod;
     total: number;
+    invoiceUrl?: string;
   } | null>(null);
 
   // Meta InitiateCheckout, once per checkout visit with items in the cart.
@@ -84,6 +85,7 @@ export default function CheckoutPage() {
     const orderTotal = total;
     const orderInput: PlaceOrderInput = {
       email: String(form.get('email') || ''),
+      invoiceWhatsappOptIn: form.get('invoiceWhatsappOptIn') === 'on',
       phone: String(form.get('phone') || ''),
       customerName: String(form.get('customerName') || ''),
       line1: String(form.get('line1') || ''),
@@ -150,7 +152,8 @@ export default function CheckoutPage() {
     setPlaced({
       orderNumber: result.orderNumber,
       paymentMethod: result.paymentMethod,
-      total: orderTotal,
+      total: result.total,
+      invoiceUrl: result.invoiceUrl,
     });
   }
 
@@ -179,6 +182,8 @@ export default function CheckoutPage() {
               </p>
             </div>
 
+          {placed.invoiceUrl && <a href={placed.invoiceUrl} download className="mt-6 inline-flex w-full max-w-[320px] items-center justify-center rounded-2xl bg-[#275744] px-5 py-4 text-sm font-bold text-white">Download PDF invoice</a>}
+          <p className="mx-auto mt-3 max-w-[320px] text-xs text-muted">Keep a copy for your records.</p>
           <a
             href={waUrl(
               `Hi, I placed order ${placed.orderNumber} with Cash on Delivery.`,
@@ -248,7 +253,7 @@ export default function CheckoutPage() {
           <input
             name="email"
             type="email"
-            placeholder="Email (optional)"
+            placeholder="Email for invoice (optional)"
             className="w-full rounded-xl border border-hairline px-4 py-3 text-sm outline-none focus:border-[#4f8f6e]"
           />
           <input
@@ -258,6 +263,7 @@ export default function CheckoutPage() {
             placeholder="Phone / WhatsApp"
             className="w-full rounded-xl border border-hairline px-4 py-3 text-sm outline-none focus:border-[#4f8f6e]"
           />
+          <label className="flex items-start gap-2 text-xs text-muted"><input type="checkbox" name="invoiceWhatsappOptIn" className="mt-0.5" /> Send my order invoice via WhatsApp if available.</label>
         </fieldset>
 
         <fieldset className="space-y-3">

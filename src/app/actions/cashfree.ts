@@ -1,6 +1,8 @@
 'use server';
 
 import { prisma } from '@/lib/prisma';
+import { cookies } from 'next/headers';
+import { invoiceToken } from '@/lib/invoice-access';
 import { cashfreeConfigured, createCashfreeSession } from '@/lib/cashfree';
 import { upiAvailable } from '@/lib/payment-settings';
 import { placeOrder, type PlaceOrderInput } from '@/app/actions/checkout';
@@ -54,6 +56,7 @@ export async function startCashfree(input: PlaceOrderInput) {
       id: result.orderId, total, phone, customerName: input.customerName.trim(),
       email: input.email?.trim() || null,
     });
+    (await cookies()).set('ks_invoice_' + result.orderId, invoiceToken(result.orderId), { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/checkout/payment-status', maxAge: 60 * 60 * 24 * 7 });
     return { ok: true as const, sessionId, total, orderNumber: result.orderNumber,
       mode: process.env.CASHFREE_MODE as 'sandbox' | 'production' };
   } catch (error) {
