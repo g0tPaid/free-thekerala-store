@@ -244,6 +244,15 @@ model Order {
   currency       String      @default("INR")
   couponCode     String?
   shippingAddressId String?
+  invoicePdf Bytes?
+  invoiceWhatsappOptIn Boolean @default(false)
+  invoiceDeliveryStartedAt DateTime?
+  invoiceSentAt DateTime?
+  invoiceDeliveryChannel String?
+  invoiceDeliveryError String?
+  invoiceWhatsappStartedAt DateTime?
+  invoiceWhatsappSentAt DateTime?
+  invoiceWhatsappError String?
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 

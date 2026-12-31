@@ -44,3 +44,9 @@ Set `NEXTAUTH_URL` to that Railway origin until the custom domain DNS is fully o
 - Currency: INR · WhatsApp: +971 58 906 1969
 - Homepage banners: Admin → Settings (or random Unsplash defaults)
 - Payment: UPI or COD at checkout — set real UPI in `src/lib/brand.ts` (`upiId`)
+
+## Order invoices
+
+COD orders issue an invoice on successful order placement; UPI orders issue only after Cashfree confirms payment. Each order stores one issued PDF, with mobile-sized layout adapted from SoloFlow. Customer download URLs are signed and admin downloads are authenticated. Do not rotate NEXTAUTH_SECRET without considering existing signed invoice links.
+
+To enable automatic delivery, configure a verified Resend sender and `RESEND_API_KEY` + `INVOICE_FROM_EMAIL` in Railway. Email and WhatsApp are independent, so both are sent if configured and the customer has supplied an email and opted into WhatsApp. To enable WhatsApp, configure the store's own WhatsApp Cloud API access token, phone ID, Graph API version, approved utility template name and language from .env.example. The template must have a DOCUMENT header and one positional body variable (order number), e.g. "Thank you for your order {{1}}. Your invoice is attached." WhatsApp is sent only with checkout opt-in. If neither channel is available the PDF can still be downloaded. Provider acceptance is not proof of delivery. Admin can retry definite rejections; verify uncertain outcomes in the provider dashboard first to avoid duplicates.
