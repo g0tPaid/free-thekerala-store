@@ -263,7 +263,7 @@ export default function CheckoutPage() {
             placeholder="Phone / WhatsApp"
             className="w-full rounded-xl border border-hairline px-4 py-3 text-sm outline-none focus:border-[#4f8f6e]"
           />
-          <label className="flex items-start gap-2 text-xs text-muted"><input type="checkbox" name="invoiceWhatsappOptIn" className="mt-0.5" /> Send my order invoice via WhatsApp if available.</label>
+          <label className="flex items-start gap-2 text-xs text-muted"><input type="checkbox" name="invoiceWhatsappOptIn" className="mt-0.5" /> I agree to receive my order invoice via WhatsApp.</label>
         </fieldset>
 
         <fieldset className="space-y-3">

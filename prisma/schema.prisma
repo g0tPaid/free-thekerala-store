@@ -250,6 +250,9 @@ model Order {
   invoiceSentAt DateTime?
   invoiceDeliveryChannel String?
   invoiceDeliveryError String?
+  invoiceWhatsappStartedAt DateTime?
+  invoiceWhatsappSentAt DateTime?
+  invoiceWhatsappError String?
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 
