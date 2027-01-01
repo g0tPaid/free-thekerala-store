@@ -1,14 +1,31 @@
 import { prisma } from '@/lib/prisma';
-import { eligibleInvoice } from '@/lib/invoice-access';
-import { renderOrderInvoice } from '@/lib/order-invoice-pdf';
+import { eligibleInvoice, invoicePath } from '@/lib/invoice-access';
+import { hasCurrentInvoiceLayout, renderOrderInvoice } from '@/lib/order-invoice-pdf';
+import { getStoredFile } from '@/lib/uploads';
 
 export async function getOrCreateInvoice(id: string) {
   const order = await prisma.order.findUnique({ where: { id }, include: { items: { orderBy: { id: 'asc' } }, shippingAddress: true } });
   if (!order || !eligibleInvoice(order)) return null;
   const filename = 'Invoice-' + order.number.replace(/[^a-zA-Z0-9_-]/g, '') + '.pdf';
-  if (order.invoicePdf) return { order, filename, pdf: Buffer.from(order.invoicePdf) };
-  const generated = await renderOrderInvoice(order);
-  await prisma.order.updateMany({ where: { id, invoicePdf: null, status: { not: 'CANCELLED' } }, data: { invoicePdf: new Uint8Array(generated) } });
+  if (order.invoicePdf && hasCurrentInvoiceLayout(order.invoicePdf)) return { order, filename, pdf: Buffer.from(order.invoicePdf) };
+  const photos: Record<string, Buffer> = {};
+  // Only read locally stored catalogue images; never fetch checkout-supplied URLs.
+  // Unsupported or missing assets should not prevent an invoice download.
+  for (const item of order.items) {
+    const match = item.imageUrl?.match(/^(?:https:\/\/thekerala\.store)?\/api\/media\/f\/([A-Za-z0-9_-]+)$/);
+    if (!match) continue;
+    try {
+      const file = await getStoredFile(match[1]);
+      if (!file || file.size > 900_000 || !['image/jpeg', 'image/png'].includes(file.mimeType)) continue;
+      const bytes = Buffer.from(file.bytes);
+      const png = bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+      const jpg = bytes[0] === 255 && bytes[1] === 216;
+      if (png || jpg) photos[item.id] = bytes;
+    } catch { /* Optional thumbnail */ }
+  }
+  const downloadUrl = process.env.NEXTAUTH_SECRET ? 'https://thekerala.store' + invoicePath(order.id) : undefined;
+  const generated = await renderOrderInvoice(order, { photos, downloadUrl });
+  await prisma.order.updateMany({ where: { id, invoicePdf: order.invoicePdf, status: { not: 'CANCELLED' } }, data: { invoicePdf: new Uint8Array(generated) } });
   const saved = await prisma.order.findUnique({ where: { id }, select: { invoicePdf: true, status: true } });
   if (!saved?.invoicePdf || saved.status === 'CANCELLED') return null;
   return { order, filename, pdf: Buffer.from(saved.invoicePdf) };
